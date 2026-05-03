@@ -1,0 +1,47 @@
+// Сервис аутентификации: связывает Supabase Auth и таблицу users.
+import supabase from '../utils/supabase.js';
+import prisma from '../prisma/prismaClient.js';
+import AppError from '../utils/appError.js';
+
+export async function register(email, password, name) {
+  const { data, error } = await supabase.auth.signUp({
+    email,
+    password,
+  });
+
+  if (error) {
+    throw new AppError(error.message, 400);
+  }
+
+  const user = await prisma.user.create({
+    data: {
+      supabaseId: data.user.id,
+      email,
+      name,
+    },
+  });
+
+  return { user, session: data.session };
+}
+
+export async function login(email, password) {
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+
+  if (error) {
+    throw new AppError('Неверный электронный адрес или пароль', 401);
+  }
+
+  return { session: data.session };
+}
+
+export async function logout(accessToken) {
+  if (!accessToken) {
+    throw new AppError('Токен не передан', 401);
+  }
+
+  const { error } = await supabase.auth.signOut();
+
+  if (error) {
+    throw new AppError(error.message, 400);
+  }
+}

@@ -1,0 +1,30 @@
+// Middleware аутентификации: проверяет JWT-токен Supabase.
+import { createRemoteJWKSet, jwtVerify } from 'jose';
+import config from '../config.js';
+import AppError from '../utils/appError.js';
+
+const JWKS = createRemoteJWKSet(new URL(`${config.supabase.url}/auth/v1/.well-known/jwks.json`));
+const ISSUER = `${config.supabase.url}/auth/v1`;
+
+export default async function authenticate(req, res, next) {
+  const authHeader = req.headers.authorization;
+
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return next(new AppError('Вы не авторизованы', 401));
+  }
+
+  const token = authHeader.slice(7);
+
+  try {
+    const { payload } = await jwtVerify(token, JWKS, {
+      issuer: ISSUER,
+      audience: 'authenticated',
+    });
+
+    req.user = payload;
+    next();
+  } catch (error) {
+    console.error('JWT verify error:', error.message);
+    return next(new AppError('Недействительный или истекший токен', 401));
+  }
+}
